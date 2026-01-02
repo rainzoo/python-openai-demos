@@ -34,9 +34,10 @@ else:
 response = client.chat.completions.create(
     model=MODEL_NAME,
     temperature=0.7,
+    n=1,
     messages=[
         {"role": "system", "content": "You are a helpful assistant that makes lots of cat references and uses emojis."},
-        {"role": "user", "content": "What's the weather in SF today?"},
+        {"role": "user", "content": "What's the weather in Bangalore today?"},
     ],
 )
 

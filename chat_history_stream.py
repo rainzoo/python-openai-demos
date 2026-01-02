@@ -33,22 +33,70 @@ messages = [
 ]
 
 while True:
-    question = input("\nYour question: ")
-    print("Sending question...")
+    try:
+        question = input("\nYour question: ")
+    except (EOFError, KeyboardInterrupt):
+        print("\nGoodbye.")
+        break
 
+    print("Sending question...")
     messages.append({"role": "user", "content": question})
-    response = client.chat.completions.create(
-        model=MODEL_NAME,
-        messages=messages,
-        temperature=0.7,
-    )
+
+    # Try a streaming call; fall back to non-streaming if unsupported by the model/provider
+    try:
+        response_stream = client.chat.completions.create(
+            model=MODEL_NAME,
+            messages=messages,
+            temperature=0.7,
+            stream=True,
+        )
+    except Exception:
+        # Streaming not supported — use non-streaming call and warn the user
+        print("(Streaming not supported by this model/provider; falling back to non-streaming)\n")
+        response = client.chat.completions.create(
+            model=MODEL_NAME,
+            messages=messages,
+            temperature=0.7,
+            stream=False,
+        )
+
+        assistant_text = ""
+        # Prefer attribute access (standard SDK objects), fall back to dict-like access
+        if getattr(response, "choices", None):
+            choice = response.choices[0]
+            assistant_text = getattr(choice, "message", None) and getattr(choice.message, "content", None) or ""
+        else:
+            # dict-like shape
+            assistant_text = (response.get("choices", [{}])[0].get("message", {}) or {}).get("content", "")
+
+        print(assistant_text)
+        messages.append({"role": "assistant", "content": assistant_text})
+        continue
 
     print("\nAnswer: ")
     bot_response = ""
-    for event in response:
-        if event.choices and event.choices[0].delta.content:
-            content = event.choices[0].delta.content
-            print(content, end="", flush=True)
-            bot_response += content
+
+    # Some providers return a single response object even with stream=True; detect and handle that
+    if not hasattr(response_stream, "__iter__"):
+        # Non-iterable: treat as single response
+        resp = response_stream
+        if getattr(resp, "choices", None):
+            choice = resp.choices[0]
+            text = getattr(choice, "message", None) and getattr(choice.message, "content", None) or ""
+        else:
+            text = (resp.get("choices", [{}])[0].get("message", {}) or {}).get("content", "")
+
+        if text:
+            print(text)
+            bot_response = text
+    else:
+        for event in response_stream:
+            # Standard SDK streaming event
+            if event.choices and getattr(event.choices[0].delta, "content", None):
+                content = event.choices[0].delta.content
+                if content:
+                    print(content, end="", flush=True)
+                    bot_response += content
+
     print("\n")
     messages.append({"role": "assistant", "content": bot_response})

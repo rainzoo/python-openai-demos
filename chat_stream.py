@@ -32,8 +32,11 @@ completion_stream = client.chat.completions.create(
     model=MODEL_NAME,
     temperature=0.7,
     messages=[
-        {"role": "system", "content": "You are a helpful assistant that makes lots of cat references and uses emojis."},
-        {"role": "user", "content": "please write a haiku about a hungry cat that wants tuna"},
+        {
+            "role": "system",
+            "content": "You are a helpful assistant that gives concise answers about coding",
+        },
+        {"role": "user", "content": "please write an essay about a secure coding using agents"},
     ],
     stream=True,
 )
